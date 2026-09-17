@@ -1,7 +1,7 @@
-config = {}
+def read_config(filename):
+    config = {}
 
-try:
-    with open("config.txt", "r") as file:
+    with open(filename, "r") as file:
         for line in file:
             line = line.strip()
 
@@ -9,10 +9,10 @@ try:
                 key, value = line.split("=", 1)
                 config[key.strip()] = value.strip()
 
-    print("Configuration Settings:")
+    return config
 
-    for key, value in config.items():
-        print(f"{key}: {value}")
 
-except FileNotFoundError:
-    print("Configuration file not found.")
+config = read_config("config.txt")
+
+for key, value in config.items():
+    print(key, ":", value)
