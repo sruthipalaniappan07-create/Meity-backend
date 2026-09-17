@@ -1,0 +1,4 @@
+APP_NAME=BackendSystem
+PORT=8080
+DEBUG=True
+DATABASE=MySQL
