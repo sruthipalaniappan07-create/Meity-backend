@@ -1,4 +1,0 @@
-app_name=BMS Backend
-version=1.0
-database=bms.db
-debug=True
