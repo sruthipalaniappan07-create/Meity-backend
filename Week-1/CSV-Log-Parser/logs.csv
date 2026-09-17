@@ -1,4 +1,0 @@
-timestamp,level,message
-2026-09-17 10:00:00,INFO,System started
-2026-09-17 10:05:00,WARNING,Low battery
-2026-09-17 10:10:00,ERROR,Sensor failure
