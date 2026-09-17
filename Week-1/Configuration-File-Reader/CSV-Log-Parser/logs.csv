@@ -1,0 +1,6 @@
+Time,Level,Message
+10:00,INFO,User logged in
+10:05,ERROR,Database connection failed
+10:10,WARNING,High memory usage
+10:15,INFO,User logged out
+10:20,ERROR,File not found
