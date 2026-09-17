@@ -1,4 +1,4 @@
-APP_NAME=BackendSystem
-PORT=8080
-DEBUG=True
-DATABASE=MySQL
+app_name=BMS Backend
+version=1.0
+database=bms.db
+debug=True
