@@ -1,69 +1,92 @@
 """
-CSV Log Parser
---------------
-Streams a CSV log file row by row (via a generator) and builds a
-summary using collections.Counter, instead of loading everything into
-a dict up front.
+Battery Model
+-------------
+Models a rechargeable battery using an Enum for status and custom
+exceptions when limits are hit, instead of silently clamping values.
 """
 
-import csv
-from collections import Counter
-from pathlib import Path
+from enum import Enum
 
 
-def iter_log_rows(path: Path):
-    """Yield (timestamp, level, message) tuples, skipping bad rows."""
-    with path.open(newline="") as f:
-        reader = csv.reader(f)
-        header = next(reader, None)
-
-        for row_number, row in enumerate(reader, start=2):
-            if len(row) != 3:
-                print(f"Skipping malformed row {row_number}: {row}")
-                continue
-            timestamp, level, message = row
-            yield timestamp, level.strip().upper(), message
+class BatteryStatus(Enum):
+    EMPTY = "empty"
+    LOW = "low"
+    NORMAL = "normal"
+    FULL = "full"
 
 
-def summarize(path: Path) -> Counter:
-    counts = Counter()
-    for _timestamp, level, _message in iter_log_rows(path):
-        counts[level] += 1
-    return counts
+class BatteryLimitError(Exception):
+    """Raised when a charge/discharge operation goes out of bounds."""
 
 
-def most_common_level(counts: Counter):
-    if not counts:
-        return None
-    level, _ = counts.most_common(1)[0]
-    return level
+class Battery:
+    LOW_THRESHOLD = 20.0
 
+    def __init__(self, capacity_mah: int, level_percent: float = 100.0):
+        if capacity_mah <= 0:
+            raise ValueError("capacity_mah must be positive")
+        self.capacity_mah = capacity_mah
+        self._level = level_percent
+        self.cycle_count = 0
 
-def write_sample_log(path: Path):
-    rows = [
-        ("timestamp", "level", "message"),
-        ("2026-09-18 10:00:00", "INFO", "App started"),
-        ("2026-09-18 10:01:00", "WARNING", "Low disk space"),
-        ("2026-09-18 10:02:00", "ERROR", "Failed to connect"),
-        ("2026-09-18 10:03:00", "INFO", "Retrying connection"),
-        ("2026-09-18 10:04:00", "INFO", "Connected successfully"),
-    ]
-    with path.open("w", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerows(rows)
+    @property
+    def level(self) -> float:
+        return self._level
+
+    @property
+    def status(self) -> BatteryStatus:
+        if self._level <= 0:
+            return BatteryStatus.EMPTY
+        if self._level <= self.LOW_THRESHOLD:
+            return BatteryStatus.LOW
+        if self._level >= 100:
+            return BatteryStatus.FULL
+        return BatteryStatus.NORMAL
+
+    def charge(self, percent: float, strict: bool = False):
+        if percent <= 0:
+            raise ValueError("percent to charge must be positive")
+
+        new_level = self._level + percent
+        if new_level > 100 and strict:
+            raise BatteryLimitError(f"Charging by {percent}% would exceed 100%")
+
+        if self._level < 100 <= new_level:
+            self.cycle_count += 1
+
+        self._level = min(100.0, new_level)
+
+    def discharge(self, percent: float, strict: bool = False):
+        if percent <= 0:
+            raise ValueError("percent to discharge must be positive")
+
+        new_level = self._level - percent
+        if new_level < 0 and strict:
+            raise BatteryLimitError(f"Discharging by {percent}% would go below 0%")
+
+        self._level = max(0.0, new_level)
+
+    def __repr__(self):
+        return (
+            f"Battery({self._level:.1f}% of {self.capacity_mah}mAh, "
+            f"status={self.status.value}, cycles={self.cycle_count})"
+        )
 
 
 if __name__ == "__main__":
-    log_path = Path(__file__).parent / "app_log.csv"
+    battery = Battery(capacity_mah=4000)
+    print(battery)
 
-    if not log_path.exists():
-        write_sample_log(log_path)
+    battery.discharge(85)
+    print(battery, "-> status:", battery.status.value)
 
-    counts = summarize(log_path)
+    if battery.status == BatteryStatus.LOW:
+        print("Battery is low, charging...")
+        battery.charge(100)
 
-    print("Log summary by level:")
-    for level, count in counts.items():
-        print(f"  {level}: {count}")
+    print(battery)
 
-    print("\nMost common level:", most_common_level(counts))
-    print("Total entries:", sum(counts.values()))
+    try:
+        battery.discharge(150, strict=True)
+    except BatteryLimitError as e:
+        print("Caught expected error:", e)
