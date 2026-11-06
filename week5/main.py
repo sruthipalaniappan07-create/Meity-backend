@@ -1,22 +1,4 @@
-"""
-================================================================================
-WEEK 5: BEGINNER BACKEND APIS - BATTERY MANAGEMENT SYSTEM (BMS)
-================================================================================
-A simple, beginner-friendly FastAPI application in ONE file!
 
-Topics Demonstrated:
-1. HTTP Basics: GET, POST, PUT, DELETE & Status Codes (200, 201, 204, 400, 401, 404, 422)
-2. REST APIs: Resource URLs (/users, /batteries, /logs, /settings)
-3. JSON: Automatic JSON request reading and response generation
-4. CRUD APIs: Create, Read, Update, Delete for battery configurations
-5. FastAPI: The modern Python web framework
-6. Request Validation: Using Pydantic models (data types, limits, required fields)
-7. Error Handling: Using HTTPException with friendly error messages
-8. Dependency Injection: Using Depends() for authentication
-9. OpenAPI / Swagger: Interactive docs automatically at http://127.0.0.1:8000/docs
-10. JWT Authentication: Creating and verifying JSON Web Tokens
-================================================================================
-"""
 
 import hashlib
 from datetime import datetime, timezone, timedelta
@@ -26,33 +8,22 @@ from fastapi import FastAPI, HTTPException, status, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 
-# ==============================================================================
-# 1. CREATE FASTAPI APPLICATION
-# ==============================================================================
+
 app = FastAPI(
     title="Beginner Battery Management API",
     description="A beginner-friendly REST API for Week 5 Backend APIs.",
     version="1.0.0"
 )
 
-# JWT Secret Key and Algorithm (Keep simple for beginners)
 SECRET_KEY = "my-super-secret-key-for-beginner-battery-project-12345"
 ALGORITHM = "HS256"
 
-# Helper for reading "Bearer <token>" in the Authorization header
 security = HTTPBearer()
 
-# ==============================================================================
-# 2. IN-MEMORY DATABASE (Simple Python Lists & Dictionaries!)
-# ==============================================================================
-# Beginners don't need complex database engines yet!
-# Plain Python lists and dicts make it easy to see how data is stored and changed.
 
-# Helper function to hash passwords simply using Python's built-in hashlib
 def hash_password(password: str) -> str:
     return hashlib.sha256(password.encode()).hexdigest()
 
-# Initial pre-seeded users (password for both is "password123")
 users_db = [
     {
         "id": 1,
@@ -70,7 +41,6 @@ users_db = [
     }
 ]
 
-# Initial pre-seeded battery configurations
 batteries_db = [
     {
         "id": 1,
@@ -90,7 +60,7 @@ batteries_db = [
     }
 ]
 
-# Initial telemetry logs
+
 logs_db = [
     {
         "id": 1,
@@ -121,11 +91,7 @@ settings_db = {
 }
 
 
-# ==============================================================================
-# 3. PYDANTIC MODELS (Request Validation & Schemas)
-# ==============================================================================
-# Pydantic checks if the client sends valid data.
-# If a client sends a negative capacity or missing field, FastAPI returns 422!
+
 
 class UserRegister(BaseModel):
     username: str = Field(..., min_length=3, example="new_user")
@@ -169,10 +135,6 @@ class SettingsUpdate(BaseModel):
     alert_email: Optional[str] = None
 
 
-# ==============================================================================
-# 4. JWT AUTHENTICATION HELPERS
-# ==============================================================================
-
 def create_access_token(username: str) -> str:
     """Create a signed JWT token that expires in 60 minutes."""
     expire = datetime.now(timezone.utc) + timedelta(minutes=60)
@@ -194,7 +156,6 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
     except jwt.PyJWTError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
 
-    # Find user in our simple database
     for user in users_db:
         if user["username"] == username:
             return user
@@ -202,9 +163,6 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
 
 
-# ==============================================================================
-# 5. GENERAL & HOME ENDPOINTS
-# ==============================================================================
 
 @app.get("/", tags=["Home"])
 def home():
@@ -219,9 +177,6 @@ def home():
     }
 
 
-# ==============================================================================
-# 6. USERS & AUTHENTICATION ENDPOINTS
-# ==============================================================================
 
 @app.post("/auth/register", status_code=status.HTTP_201_CREATED, tags=["Users & Auth"])
 def register(user_data: UserRegister):
@@ -274,11 +229,7 @@ def get_my_profile(current_user: dict = Depends(get_current_user)):
     }
 
 
-# ==============================================================================
-# 7. BATTERY CONFIGURATIONS (CRUD APIS)
-# ==============================================================================
 
-# CREATE (POST)
 @app.post("/batteries", status_code=status.HTTP_201_CREATED, tags=["Battery Configurations"])
 def create_battery(battery: BatteryCreate, current_user: dict = Depends(get_current_user)):
     """CREATE: Add a new battery configuration."""
@@ -294,7 +245,6 @@ def create_battery(battery: BatteryCreate, current_user: dict = Depends(get_curr
     batteries_db.append(battery_dict)
     return battery_dict
 
-# READ ALL (GET)
 @app.get("/batteries", tags=["Battery Configurations"])
 def get_all_batteries(status_filter: Optional[str] = None):
     """READ: Retrieve all battery configurations, with optional ?status_filter=active."""
@@ -302,7 +252,6 @@ def get_all_batteries(status_filter: Optional[str] = None):
         return [b for b in batteries_db if b["status"].lower() == status_filter.lower()]
     return batteries_db
 
-# READ ONE (GET by ID)
 @app.get("/batteries/{battery_id}", tags=["Battery Configurations"])
 def get_battery(battery_id: int):
     """READ: Retrieve a single battery by ID (Demonstrates 404 Not Found error)."""
@@ -311,13 +260,11 @@ def get_battery(battery_id: int):
             return b
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Battery not found")
 
-# UPDATE (PUT)
 @app.put("/batteries/{battery_id}", tags=["Battery Configurations"])
 def update_battery(battery_id: int, updates: BatteryUpdate, current_user: dict = Depends(get_current_user)):
     """UPDATE: Modify an existing battery configuration."""
     for b in batteries_db:
         if b["id"] == battery_id:
-            # Update fields that were provided
             if updates.name is not None:
                 b["name"] = updates.name
             if updates.chemistry is not None:
@@ -332,7 +279,7 @@ def update_battery(battery_id: int, updates: BatteryUpdate, current_user: dict =
 
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Battery not found")
 
-# DELETE (DELETE)
+
 @app.delete("/batteries/{battery_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Battery Configurations"])
 def delete_battery(battery_id: int, current_user: dict = Depends(get_current_user)):
     """DELETE: Remove a battery configuration (Demonstrates 204 No Content)."""
@@ -344,14 +291,12 @@ def delete_battery(battery_id: int, current_user: dict = Depends(get_current_use
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Battery not found")
 
 
-# ==============================================================================
-# 8. LOG RETRIEVAL & TELEMETRY APIS
-# ==============================================================================
+
 
 @app.post("/logs", status_code=status.HTTP_201_CREATED, tags=["Log Retrieval"])
 def add_log(log_in: LogCreate, current_user: dict = Depends(get_current_user)):
     """Record a new telemetry or warning log."""
-    # Check if target battery exists
+  
     battery_exists = any(b["id"] == log_in.battery_id for b in batteries_db)
     if not battery_exists:
         raise HTTPException(
@@ -383,9 +328,7 @@ def get_logs(battery_id: Optional[int] = None, level: Optional[str] = None):
     return results
 
 
-# ==============================================================================
-# 9. SETTINGS MANAGEMENT APIS
-# ==============================================================================
+
 
 @app.get("/settings", tags=["Settings Management"])
 def get_settings():
@@ -395,7 +338,6 @@ def get_settings():
 @app.put("/settings", tags=["Settings Management"])
 def update_settings(updates: SettingsUpdate, current_user: dict = Depends(get_current_user)):
     """Update system thresholds (e.g., max_voltage, max_temperature_c)."""
-    # Business logic error check: max_voltage must be greater than min_voltage
     current_min = updates.min_voltage if updates.min_voltage is not None else settings_db["min_voltage"]
     current_max = updates.max_voltage if updates.max_voltage is not None else settings_db["max_voltage"]
 
@@ -417,9 +359,7 @@ def update_settings(updates: SettingsUpdate, current_user: dict = Depends(get_cu
     return {"message": "Settings updated successfully", "settings": settings_db}
 
 
-# ==============================================================================
-# 10. RUN SCRIPT DIRECTLY (Easy for beginners!)
-# ==============================================================================
+
 if __name__ == "__main__":
     import uvicorn
     print("\n" + "=" * 60)
